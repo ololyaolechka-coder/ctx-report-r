@@ -27,16 +27,18 @@ jobs:
           python-version: '3.12'
 
       - name: Установка библиотек
-        run: pip install requests
+        run: pip install requests cryptography
 
       - name: Доступы из секретов
         env:
           YANDEX_TOKEN: ${{ secrets.YANDEX_TOKEN }}
           DIRECT_TOKEN: ${{ secrets.DIRECT_TOKEN }}
+          REPORT_PASSWORD: ${{ secrets.REPORT_PASSWORD }}
         run: |
           test -n "$YANDEX_TOKEN" || { echo "Не задан секрет YANDEX_TOKEN (Метрика)"; exit 1; }
           test -n "$DIRECT_TOKEN" || { echo "Не задан секрет DIRECT_TOKEN (Директ)"; exit 1; }
-          python -c "import json,os;json.dump({'direct':os.environ['DIRECT_TOKEN'].strip(),'metrika':os.environ['YANDEX_TOKEN'].strip()},open('config.json','w'))"
+          test -n "$REPORT_PASSWORD" || { echo "Не задан секрет REPORT_PASSWORD (пароль отчёта)"; exit 1; }
+          python -c "import json,os;json.dump({'direct':os.environ['DIRECT_TOKEN'].strip(),'metrika':os.environ['YANDEX_TOKEN'].strip(),'password':os.environ['REPORT_PASSWORD']},open('config.json','w'))"
 
       - name: Сбор отчёта
         run: python update.py
