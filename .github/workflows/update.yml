@@ -20,9 +20,9 @@ jobs:
     environment:
       name: github-pages
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -34,11 +34,13 @@ jobs:
           YANDEX_TOKEN: ${{ secrets.YANDEX_TOKEN }}
           DIRECT_TOKEN: ${{ secrets.DIRECT_TOKEN }}
           REPORT_PASSWORD: ${{ secrets.REPORT_PASSWORD }}
+          MEDIAPLAN_SHEET_ID: ${{ secrets.MEDIAPLAN_SHEET_ID }}
+          BLOGGERS_SHEET_ID: ${{ secrets.BLOGGERS_SHEET_ID }}
         run: |
           test -n "$YANDEX_TOKEN" || { echo "Не задан секрет YANDEX_TOKEN (Метрика)"; exit 1; }
           test -n "$DIRECT_TOKEN" || { echo "Не задан секрет DIRECT_TOKEN (Директ)"; exit 1; }
           test -n "$REPORT_PASSWORD" || { echo "Не задан секрет REPORT_PASSWORD (пароль отчёта)"; exit 1; }
-          python -c "import json,os;json.dump({'direct':os.environ['DIRECT_TOKEN'].strip(),'metrika':os.environ['YANDEX_TOKEN'].strip(),'password':os.environ['REPORT_PASSWORD']},open('config.json','w'))"
+          python -c "import json,os;json.dump({'direct':os.environ['DIRECT_TOKEN'].strip(),'metrika':os.environ['YANDEX_TOKEN'].strip(),'password':os.environ['REPORT_PASSWORD'],'mediaplan_sheet':os.environ.get('MEDIAPLAN_SHEET_ID','').strip(),'bloggers_sheet':os.environ.get('BLOGGERS_SHEET_ID','').strip()},open('config.json','w'))"
 
       - name: Сбор отчёта
         run: python update.py
@@ -54,7 +56,7 @@ jobs:
           printf '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Not found</title>' > site/index.html
           chmod -R a+rX site
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
