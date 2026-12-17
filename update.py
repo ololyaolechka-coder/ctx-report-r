@@ -8,23 +8,25 @@ import requests
 ROOT=Path(__file__).resolve().parent
 DIRECT_FILTER=None
 def direct_filter(cfg):
-    # «Яндекс: Директ» + «Яндекс Директ: Не определено» (визит из Директа, но без привязки к клику) —
-    # находим id рекламных систем с «Директ» в названии, чтобы не гадать с внутренними кодами Метрики.
+    # Контекст = весь рекламный трафик, кроме систем, которые точно не Директ (Google и т. п.).
+    # Так в контекст попадает и «Яндекс Директ: Не определено», как бы Метрика его ни обозначала.
     global DIRECT_FILTER
     if DIRECT_FILTER:return DIRECT_FILTER
-    ids=[]
+    others=[];seen=[]
     try:
         q=dict(ids=90348201,date1='2026-11-20',date2=str(dt.date.today()),metrics='ym:s:visits',dimensions='ym:s:automaticAdvEngine',filters="ym:s:automaticTrafficSource=='ad'",accuracy='full',limit=1000)
         r=requests.get('https://api-metrika.yandex.net/stat/v1/data',params=q,headers={'Authorization':'OAuth '+cfg['metrika']},timeout=90)
-        if r.status_code==200:
-            for x in r.json().get('data',[]):
-                d=x['dimensions'][0]
-                if d.get('id') and 'директ' in str(d.get('name','')).lower():ids.append(str(d['id']))
-        else:print('WARNING AdvEngine list HTTP',r.status_code)
-    except Exception as ex:print('WARNING AdvEngine list:',ex)
-    if 'ya_direct' not in ids:ids.insert(0,'ya_direct')
-    print('Direct ad engines:',ids)
-    DIRECT_FILTER="ym:s:automaticAdvEngine=.("+','.join("'"+i.replace("'","")+"'" for i in ids)+")"
+        if r.status_code!=200:raise RuntimeError('HTTP '+str(r.status_code))
+        for x in r.json().get('data',[]):
+            d=x['dimensions'][0];i=d.get('id');nm=str(d.get('name') or '');low=nm.lower()
+            seen.append(f"{i}={nm} ({x['metrics'][0]:.0f})")
+            if i and 'директ' not in low and 'direct' not in low and not ('яндекс' in low and 'не определ' in low):others.append(str(i))
+    except Exception as ex:
+        print('WARNING AdvEngine list:',ex,'— считаю контекстом только ya_direct')
+        DIRECT_FILTER="ym:s:automaticAdvEngine=='ya_direct'";return DIRECT_FILTER
+    print('Ad engines in Metrika:',seen,'| excluded:',others)
+    DIRECT_FILTER="ym:s:automaticTrafficSource=='ad'"+(" AND ym:s:automaticAdvEngine!.("+','.join("'"+i.replace("'","")+"'" for i in others)+")" if others else '')
+    print('Context filter:',DIRECT_FILTER)
     return DIRECT_FILTER
 
 def metrika(cfg,a,b,dimensions=None,site=False,filters=None):
